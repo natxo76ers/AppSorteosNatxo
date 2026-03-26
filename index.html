@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>✨ Sorteo</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #06060f;
+    --card: rgba(15,15,28,0.85);
+    --gold: #f5c842;
+    --gold2: #e8a020;
+    --accent: #ff4f6d;
+    --purple: #a855f7;
+    --cyan: #22d3ee;
+    --text: #f0eee8;
+    --muted: #5a5870;
+    --radius: 18px;
+  }
+
+  html, body { height: 100%; }
+
+  body {
+    font-family: 'DM Mono', monospace;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px 60px;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  #bgCanvas {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .container, header { position: relative; z-index: 1; }
+
+  header { text-align: center; margin-bottom: 44px; }
+
+  h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2.8rem, 7vw, 5rem);
+    font-weight: 900;
+    background: linear-gradient(135deg, #fff 10%, var(--gold) 40%, var(--accent) 70%, var(--purple) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: -2px;
+    line-height: 1;
+    filter: drop-shadow(0 0 30px rgba(245,200,66,0.4));
+  }
+
+  .subtitle {
+    font-size: 0.72rem;
+    color: var(--muted);
+    margin-top: 10px;
+    letter-spacing: 5px;
+    text-transform: uppercase;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 680px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid rgba(245,200,66,0.15);
+    border-radius: var(--radius);
+    padding: 26px 28px;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    box-shadow: 0 8px 40px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05);
+  }
+
+  .card-title {
+    font-size: 0.65rem;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-title::before {
+    content: '';
+    display: block;
+    width: 18px;
+    height: 1px;
+    background: var(--gold);
+    opacity: 0.6;
+  }
+
+  .input-row { display: flex; gap: 10px; }
+
+  input[type="text"] {
+    flex: 1;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px;
+    padding: 13px 18px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.95rem;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  input[type="text"]:focus {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px rgba(245,200,66,0.1);
+  }
+  input[type="text"]::placeholder { color: var(--muted); }
+
+  button {
+    cursor: pointer;
+    border: none;
+    font-family: 'DM Mono', monospace;
+    font-weight: 500;
+    border-radius: 12px;
+    transition: all 0.18s;
+  }
+
+  .btn-add {
+    padding: 13px 22px;
+    background: linear-gradient(135deg, var(--gold), var(--gold2));
+    color: #0d0d14;
+    font-size: 1.4rem;
+    line-height: 1;
+    box-shadow: 0 4px 20px rgba(245,200,66,0.3);
+  }
+  .btn-add:hover { transform: scale(1.08); box-shadow: 0 6px 28px rgba(245,200,66,0.5); }
+
+  .participants-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 48px;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(245,200,66,0.08);
+    border: 1px solid rgba(245,200,66,0.2);
+    border-radius: 999px;
+    padding: 7px 15px;
+    font-size: 0.83rem;
+    color: var(--text);
+    animation: popIn 0.25s cubic-bezier(.34,1.56,.64,1);
+  }
+  .chip.winner-chip {
+    background: linear-gradient(135deg, rgba(245,200,66,0.25), rgba(232,160,32,0.15));
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+
+  .chip-del {
+    background: none;
+    color: var(--muted);
+    font-size: 1rem;
+    padding: 0;
+    line-height: 1;
+    border-radius: 999px;
+    width: 18px;
+    height: 18px;
+  }
+  .chip-del:hover { color: var(--accent); background: none; }
+
+  .empty-state {
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-style: italic;
+    align-self: center;
+  }
+
+  @keyframes popIn {
+    from { transform: scale(0.5) rotate(-5deg); opacity: 0; }
+    to   { transform: scale(1) rotate(0); opacity: 1; }
+  }
+
+  .draw-section { text-align: center; }
+
+  .btn-draw {
+    padding: 20px 56px;
+    font-size: 1rem;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    background: linear-gradient(135deg, var(--gold) 0%, var(--gold2) 50%, var(--accent) 100%);
+    background-size: 200% 200%;
+    color: #06060f;
+    border-radius: 999px;
+    box-shadow: 0 0 50px rgba(245,200,66,0.3), 0 0 100px rgba(245,200,66,0.1);
+    animation: gradShift 3s ease infinite;
+    font-weight: 500;
+  }
+  @keyframes gradShift {
+    0%,100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+  }
+  .btn-draw:hover:not(:disabled) {
+    transform: scale(1.06);
+    box-shadow: 0 0 80px rgba(245,200,66,0.5), 0 0 160px rgba(245,200,66,0.2);
+  }
+  .btn-draw:disabled { opacity: 0.35; cursor: not-allowed; animation: none; }
+
+  .counter { font-size: 0.72rem; color: var(--muted); margin-top: 12px; }
+
+  .btn-clear {
+    padding: 8px 18px;
+    background: transparent;
+    border: 1px solid rgba(255,79,109,0.3);
+    color: var(--accent);
+    font-size: 0.7rem;
+    letter-spacing: 1px;
+    margin-top: 12px;
+  }
+  .btn-clear:hover { background: rgba(255,79,109,0.1); }
+
+  /* Drum overlay */
+  #drumOverlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    background: radial-gradient(ellipse at center, rgba(13,13,30,0.97) 0%, rgba(6,6,15,0.99) 100%);
+  }
+  #drumOverlay.active { display: flex; }
+
+  .drum-ring {
+    width: 280px;
+    height: 280px;
+    border-radius: 50%;
+    border: 2px solid rgba(245,200,66,0.25);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    animation: drumPulse 0.35s ease infinite alternate;
+  }
+  @keyframes drumPulse {
+    from { box-shadow: 0 0 60px rgba(245,200,66,0.15), inset 0 0 60px rgba(245,200,66,0.05); }
+    to   { box-shadow: 0 0 130px rgba(245,200,66,0.4), inset 0 0 130px rgba(245,200,66,0.12); }
+  }
+  .drum-ring::before {
+    content:''; position:absolute; inset:-14px;
+    border-radius:50%; border:1px solid rgba(245,200,66,0.08);
+  }
+  .drum-ring::after {
+    content:''; position:absolute; inset:-28px;
+    border-radius:50%; border:1px solid rgba(245,200,66,0.04);
+  }
+
+  .drum-name {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.4rem, 5vw, 2.4rem);
+    font-weight: 900;
+    color: var(--gold);
+    text-align: center;
+    padding: 20px;
+    animation: scramble 0.08s steps(1) infinite;
+    max-width: 240px;
+    word-break: break-word;
+  }
+  @keyframes scramble {
+    0%   { transform: translate(0,0); }
+    25%  { transform: translate(-2px,1px) skew(-1deg); }
+    50%  { transform: translate(1px,-1px) skew(0.5deg); }
+    75%  { transform: translate(-1px,2px) skew(1deg); }
+    100% { transform: translate(2px,0); }
+  }
+
+  .drum-label {
+    font-size: 0.68rem;
+    letter-spacing: 5px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* Winner overlay */
+  #winnerOverlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 300;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    cursor: pointer;
+    overflow: hidden;
+  }
+  #winnerOverlay.active { display: flex; }
+
+  .winner-bg {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 40%, rgba(245,200,66,0.2) 0%, rgba(168,85,247,0.1) 40%, rgba(6,6,15,0.98) 75%);
+    animation: winnerBgPulse 1.8s ease infinite alternate;
+  }
+  @keyframes winnerBgPulse {
+    from { opacity: 0.7; transform: scale(1); }
+    to   { opacity: 1; transform: scale(1.05); }
+  }
+
+  .winner-rays {
+    position: absolute;
+    inset: -50%;
+    background: conic-gradient(
+      from 0deg at 50% 50%,
+      transparent 0deg, rgba(245,200,66,0.04) 8deg,
+      transparent 16deg, rgba(245,200,66,0.04) 24deg,
+      transparent 32deg, rgba(245,200,66,0.04) 40deg,
+      transparent 48deg, rgba(245,200,66,0.04) 56deg,
+      transparent 64deg, rgba(245,200,66,0.04) 72deg,
+      transparent 80deg, rgba(245,200,66,0.04) 88deg,
+      transparent 96deg, rgba(245,200,66,0.04) 104deg,
+      transparent 112deg, rgba(245,200,66,0.04) 120deg,
+      transparent 128deg, rgba(245,200,66,0.04) 136deg,
+      transparent 144deg, rgba(245,200,66,0.04) 152deg,
+      transparent 160deg, rgba(245,200,66,0.04) 168deg,
+      transparent 176deg, rgba(245,200,66,0.04) 184deg,
+      transparent 192deg, rgba(245,200,66,0.04) 200deg,
+      transparent 208deg, rgba(245,200,66,0.04) 216deg,
+      transparent 224deg, rgba(245,200,66,0.04) 232deg,
+      transparent 240deg, rgba(245,200,66,0.04) 248deg,
+      transparent 256deg, rgba(245,200,66,0.04) 264deg,
+      transparent 272deg, rgba(245,200,66,0.04) 280deg,
+      transparent 288deg, rgba(245,200,66,0.04) 296deg,
+      transparent 304deg, rgba(245,200,66,0.04) 312deg,
+      transparent 320deg, rgba(245,200,66,0.04) 328deg,
+      transparent 336deg, rgba(245,200,66,0.04) 344deg,
+      transparent 352deg, rgba(245,200,66,0.04) 360deg
+    );
+    animation: raysRotate 10s linear infinite;
+    pointer-events: none;
+  }
+  @keyframes raysRotate { to { transform: rotate(360deg); } }
+
+  #winnerOverlay > * { position: relative; z-index: 1; }
+
+  .winner-crown {
+    font-size: 6rem;
+    animation: crownFloat 1.2s ease infinite alternate;
+    filter: drop-shadow(0 0 40px rgba(245,200,66,0.9));
+  }
+  @keyframes crownFloat {
+    from { transform: translateY(0) rotate(-6deg) scale(1); }
+    to   { transform: translateY(-18px) rotate(6deg) scale(1.1); }
+  }
+
+  .winner-label-text {
+    font-size: 0.68rem;
+    letter-spacing: 6px;
+    text-transform: uppercase;
+    color: var(--gold2);
+  }
+
+  .winner-name-display {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(3rem, 10vw, 7rem);
+    font-weight: 900;
+    font-style: italic;
+    background: linear-gradient(135deg, #fff 20%, var(--gold) 55%, var(--gold2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-align: center;
+    padding: 0 24px;
+    filter: drop-shadow(0 0 50px rgba(245,200,66,0.6));
+    animation: winnerReveal 0.7s cubic-bezier(.34,1.56,.64,1) both;
+    word-break: break-word;
+    max-width: 90vw;
+  }
+  @keyframes winnerReveal {
+    from { transform: scale(0.2) rotate(-10deg); opacity: 0; filter: blur(30px) drop-shadow(0 0 0 transparent); }
+    to   { transform: scale(1) rotate(0deg); opacity: 1; }
+  }
+
+  .winner-hint {
+    font-size: 0.68rem;
+    color: rgba(90,88,112,0.7);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-top: 8px;
+  }
+
+  #confettiCanvas {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 299;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+<canvas id="confettiCanvas"></canvas>
+
+<header>
+  <h1>✦ Sorteo</h1>
+  <p class="subtitle">Selección al azar</p>
+</header>
+
+<div class="container">
+  <div class="card">
+    <div class="card-title">Participantes</div>
+    <div class="input-row">
+      <input type="text" id="nameInput" placeholder="Nombre del participante…" maxlength="40" />
+      <button class="btn-add" id="addBtn" title="Agregar">+</button>
+    </div>
+    <div class="counter" id="counter">0 participantes</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Lista</div>
+    <div class="participants-list" id="list">
+      <span class="empty-state">Aún no hay participantes…</span>
+    </div>
+    <button class="btn-clear" id="clearBtn" style="display:none">Borrar todos</button>
+  </div>
+
+  <div class="draw-section">
+    <button class="btn-draw" id="drawBtn" disabled>✦ Sortear ✦</button>
+  </div>
+</div>
+
+<!-- Drum roll -->
+<div id="drumOverlay">
+  <div class="drum-label">sorteando…</div>
+  <div class="drum-ring">
+    <div class="drum-name" id="drumName">—</div>
+  </div>
+</div>
+
+<!-- Winner -->
+<div id="winnerOverlay">
+  <div class="winner-bg"></div>
+  <div class="winner-rays"></div>
+  <div class="winner-crown">👑</div>
+  <div class="winner-label-text">¡Ganador!</div>
+  <div class="winner-name-display" id="winnerName"></div>
+  <div class="winner-hint">— toca para cerrar —</div>
+</div>
+
+<script>
+// ══════════ BACKGROUND CANVAS ══════════
+const bgCanvas = document.getElementById('bgCanvas');
+const bgCtx = bgCanvas.getContext('2d');
+let W, H;
+function resizeBg() { W = bgCanvas.width = window.innerWidth; H = bgCanvas.height = window.innerHeight; }
+resizeBg();
+window.addEventListener('resize', resizeBg);
+
+const stars = Array.from({length: 200}, () => ({
+  x: Math.random(), y: Math.random(),
+  r: Math.random() * 1.3 + 0.2,
+  phase: Math.random() * Math.PI * 2,
+  speed: Math.random() * 0.8 + 0.3,
+}));
+
+const orbs = [
+  { x:0.15, y:0.25, r:320, color:[168,85,247], vx:0.00017, vy:0.00011, phase:0 },
+  { x:0.78, y:0.55, r:380, color:[245,200,66], vx:-0.00013, vy:0.00009, phase:1.5 },
+  { x:0.45, y:0.88, r:300, color:[34,211,238], vx:0.00015, vy:-0.00014, phase:3.1 },
+  { x:0.88, y:0.12, r:260, color:[255,79,109], vx:-0.00019, vy:0.00017, phase:4.7 },
+  { x:0.5, y:0.5, r:200, color:[52,211,153], vx:0.0001, vy:-0.0001, phase:2.3 },
+];
+
+let bgT = 0;
+function drawBg() {
+  bgT += 0.012;
+  bgCtx.clearRect(0, 0, W, H);
+  bgCtx.fillStyle = '#06060f';
+  bgCtx.fillRect(0, 0, W, H);
+
+  orbs.forEach(o => {
+    o.x += o.vx; o.y += o.vy;
+    if (o.x < 0 || o.x > 1) o.vx *= -1;
+    if (o.y < 0 || o.y > 1) o.vy *= -1;
+    const pulse = 1 + 0.2 * Math.sin(bgT + o.phase);
+    const grad = bgCtx.createRadialGradient(o.x*W, o.y*H, 0, o.x*W, o.y*H, o.r * pulse);
+    grad.addColorStop(0, `rgba(${o.color},0.14)`);
+    grad.addColorStop(0.4, `rgba(${o.color},0.06)`);
+    grad.addColorStop(1, `rgba(${o.color},0)`);
+    bgCtx.fillStyle = grad;
+    bgCtx.fillRect(0, 0, W, H);
+  });
+
+  // Twinkling stars
+  stars.forEach(s => {
+    const alpha = 0.2 + 0.8 * (0.5 + 0.5 * Math.sin(bgT * s.speed + s.phase));
+    bgCtx.beginPath();
+    bgCtx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
+    bgCtx.fillStyle = `rgba(255,255,255,${alpha})`;
+    bgCtx.fill();
+  });
+
+  // Grid lines
+  bgCtx.strokeStyle = 'rgba(245,200,66,0.025)';
+  bgCtx.lineWidth = 1;
+  for (let x = 0; x < W; x += 60) { bgCtx.beginPath(); bgCtx.moveTo(x,0); bgCtx.lineTo(x,H); bgCtx.stroke(); }
+  for (let y = 0; y < H; y += 60) { bgCtx.beginPath(); bgCtx.moveTo(0,y); bgCtx.lineTo(W,y); bgCtx.stroke(); }
+
+  requestAnimationFrame(drawBg);
+}
+drawBg();
+
+
+// ══════════ CONFETTI ══════════
+const confCanvas = document.getElementById('confettiCanvas');
+const confCtx = confCanvas.getContext('2d');
+function resizeConf() { confCanvas.width = window.innerWidth; confCanvas.height = window.innerHeight; }
+resizeConf();
+window.addEventListener('resize', resizeConf);
+
+const CONF_COLORS = ['#f5c842','#ff4f6d','#22d3ee','#a855f7','#34d399','#fb923c','#ffffff','#fbbf24','#f472b6'];
+let confPieces = [];
+let confRunning = false;
+
+function spawnConfetti() {
+  confPieces = [];
+  confRunning = true;
+  for (let i = 0; i < 260; i++) {
+    confPieces.push({
+      x: Math.random() * confCanvas.width,
+      y: -30 - Math.random() * 500,
+      w: 5 + Math.random() * 12,
+      h: 3 + Math.random() * 7,
+      color: CONF_COLORS[Math.floor(Math.random() * CONF_COLORS.length)],
+      vx: (Math.random() - 0.5) * 4,
+      vy: 1.5 + Math.random() * 5,
+      rot: Math.random() * Math.PI * 2,
+      rotV: (Math.random() - 0.5) * 0.18,
+      shape: Math.random() < 0.35 ? 'circle' : 'rect',
+      alpha: 1,
+    });
+  }
+  animateConf();
+}
+
+function animateConf() {
+  if (!confRunning) return;
+  confCtx.clearRect(0, 0, confCanvas.width, confCanvas.height);
+  let alive = 0;
+  confPieces.forEach(p => {
+    p.x += p.vx; p.y += p.vy;
+    p.vy += 0.07; p.vx *= 0.995;
+    p.rot += p.rotV;
+    if (p.y > confCanvas.height * 0.75) p.alpha -= 0.015;
+    if (p.alpha <= 0) return;
+    alive++;
+    confCtx.save();
+    confCtx.translate(p.x, p.y);
+    confCtx.rotate(p.rot);
+    confCtx.globalAlpha = Math.max(0, p.alpha);
+    confCtx.fillStyle = p.color;
+    if (p.shape === 'circle') {
+      confCtx.beginPath(); confCtx.arc(0, 0, p.w/2, 0, Math.PI*2); confCtx.fill();
+    } else {
+      confCtx.fillRect(-p.w/2, -p.h/2, p.w, p.h);
+    }
+    confCtx.restore();
+  });
+  if (alive > 0) requestAnimationFrame(animateConf);
+  else { confRunning = false; confCtx.clearRect(0,0,confCanvas.width,confCanvas.height); }
+}
+
+
+// ══════════ AUDIO ══════════
+let audioCtx = null;
+function getAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function playTick() {
+  try {
+    const ctx = getAudio();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    o.frequency.value = 200 + Math.random() * 600;
+    o.type = 'sine';
+    g.gain.setValueAtTime(0.04, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.05);
+    o.start(); o.stop(ctx.currentTime + 0.05);
+  } catch(e){}
+}
+
+function playDrumHit() {
+  try {
+    const ctx = getAudio();
+    const bufSize = Math.floor(ctx.sampleRate * 0.03);
+    const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const lpf = ctx.createBiquadFilter();
+    lpf.type = 'lowpass'; lpf.frequency.value = 600;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.09, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.03);
+    src.connect(lpf); lpf.connect(g); g.connect(ctx.destination);
+    src.start(); src.stop(ctx.currentTime + 0.04);
+  } catch(e){}
+}
+
+function playFanfare() {
+  try {
+    const ctx = getAudio();
+    // Main chord progression: C major fanfare ascending
+    const melody = [
+      {freq: 523.25, t: 0.0, dur: 0.6},
+      {freq: 659.25, t: 0.1, dur: 0.6},
+      {freq: 783.99, t: 0.2, dur: 0.6},
+      {freq: 1046.5, t: 0.3, dur: 0.8},
+      {freq: 1318.5, t: 0.4, dur: 1.0},
+    ];
+    melody.forEach(({freq, t, dur}) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.connect(g); g.connect(ctx.destination);
+      o.type = 'triangle';
+      o.frequency.value = freq;
+      const st = ctx.currentTime + t;
+      g.gain.setValueAtTime(0, st);
+      g.gain.linearRampToValueAtTime(0.15, st + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.001, st + dur);
+      o.start(st); o.stop(st + dur + 0.05);
+    });
+
+    // Harmony (octave below)
+    const harmony = [261.63, 329.63, 392.0, 523.25];
+    harmony.forEach((freq, i) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.connect(g); g.connect(ctx.destination);
+      o.type = 'sine';
+      o.frequency.value = freq;
+      const st = ctx.currentTime + i * 0.1;
+      g.gain.setValueAtTime(0, st);
+      g.gain.linearRampToValueAtTime(0.08, st + 0.05);
+      g.gain.exponentialRampToValueAtTime(0.001, st + 0.7);
+      o.start(st); o.stop(st + 0.8);
+    });
+
+    // Cymbal crash
+    setTimeout(() => {
+      try {
+        const c = getAudio();
+        const bufSize = Math.floor(c.sampleRate * 0.5);
+        const buf = c.createBuffer(1, bufSize, c.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+        const src = c.createBufferSource(); src.buffer = buf;
+        const hpf = c.createBiquadFilter(); hpf.type = 'highpass'; hpf.frequency.value = 5000;
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.18, c.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.5);
+        src.connect(hpf); hpf.connect(g); g.connect(c.destination);
+        src.start(); src.stop(c.currentTime + 0.5);
+      } catch(e){}
+    }, 350);
+
+    // High sparkles
+    [2093, 2637, 3136, 4186, 5274].forEach((freq, i) => {
+      setTimeout(() => {
+        try {
+          const c = getAudio();
+          const o = c.createOscillator();
+          const g = c.createGain();
+          o.connect(g); g.connect(c.destination);
+          o.type = 'sine';
+          o.frequency.setValueAtTime(freq, c.currentTime);
+          o.frequency.exponentialRampToValueAtTime(freq * 1.8, c.currentTime + 0.3);
+          g.gain.setValueAtTime(0.07, c.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.35);
+          o.start(); o.stop(c.currentTime + 0.4);
+        } catch(e){}
+      }, 500 + i * 70);
+    });
+
+  } catch(e){}
+}
+
+
+// ══════════ APP LOGIC ══════════
+const nameInput = document.getElementById('nameInput');
+const addBtn = document.getElementById('addBtn');
+const listEl = document.getElementById('list');
+const counter = document.getElementById('counter');
+const drawBtn = document.getElementById('drawBtn');
+const clearBtn = document.getElementById('clearBtn');
+const drumOverlay = document.getElementById('drumOverlay');
+const drumName = document.getElementById('drumName');
+const winnerOverlay = document.getElementById('winnerOverlay');
+const winnerName = document.getElementById('winnerName');
+
+let participants = [];
+let lastWinner = '';
+
+function updateUI() {
+  const n = participants.length;
+  counter.textContent = n === 0 ? '0 participantes' : n === 1 ? '1 participante' : `${n} participantes`;
+  drawBtn.disabled = n < 2;
+  clearBtn.style.display = n > 0 ? 'inline-block' : 'none';
+  if (n === 0) {
+    listEl.innerHTML = '<span class="empty-state">Aún no hay participantes…</span>';
+    return;
+  }
+  listEl.innerHTML = '';
+  participants.forEach((name, i) => {
+    const chip = document.createElement('div');
+    chip.className = 'chip' + (name === lastWinner ? ' winner-chip' : '');
+    chip.innerHTML = `${name} <button class="chip-del" data-i="${i}">×</button>`;
+    listEl.appendChild(chip);
+  });
+}
+
+function addParticipant() {
+  const val = nameInput.value.trim();
+  if (!val) return;
+  if (participants.includes(val)) {
+    nameInput.style.borderColor = 'var(--accent)';
+    setTimeout(() => nameInput.style.borderColor = '', 800);
+    return;
+  }
+  participants.push(val);
+  nameInput.value = '';
+  updateUI();
+}
+
+addBtn.addEventListener('click', addParticipant);
+nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') addParticipant(); });
+
+listEl.addEventListener('click', e => {
+  const btn = e.target.closest('.chip-del');
+  if (!btn) return;
+  participants.splice(parseInt(btn.dataset.i), 1);
+  updateUI();
+});
+
+clearBtn.addEventListener('click', () => { participants = []; lastWinner = ''; updateUI(); });
+
+nameInput.addEventListener('paste', e => {
+  setTimeout(() => {
+    const names = nameInput.value.split(/[,\n;]+/).map(s => s.trim()).filter(Boolean);
+    if (names.length > 1) {
+      names.forEach(n => { if (n && !participants.includes(n)) participants.push(n); });
+      nameInput.value = '';
+      updateUI();
+    }
+  }, 10);
+});
+
+// DRAW
+drawBtn.addEventListener('click', () => {
+  if (participants.length < 2) return;
+  getAudio(); // unlock audio
+
+  drumOverlay.classList.add('active');
+
+  let elapsed = 0;
+  let lastFrame = null;
+  let drumInterval = 80;
+
+  function step(ts) {
+    if (!lastFrame) lastFrame = ts;
+    const dt = ts - lastFrame;
+    elapsed += dt;
+    lastFrame = ts;
+
+    const progress = Math.min(elapsed / 2800, 1);
+    // Slow down near the end for drama
+    if (progress < 0.5) drumInterval = 70;
+    else if (progress < 0.75) drumInterval = 110;
+    else drumInterval = 190;
+
+    if (dt >= drumInterval || elapsed < 100) {
+      drumName.textContent = participants[Math.floor(Math.random() * participants.length)];
+      playDrumHit();
+      playTick();
+    }
+
+    if (elapsed < 2800) {
+      requestAnimationFrame(step);
+    } else {
+      const winner = participants[Math.floor(Math.random() * participants.length)];
+      drumOverlay.classList.remove('active');
+      showWinner(winner);
+    }
+  }
+  requestAnimationFrame(step);
+});
+
+function showWinner(name) {
+  lastWinner = name;
+  winnerName.textContent = name;
+  // Retrigger animation
+  winnerName.style.animation = 'none';
+  void winnerName.offsetWidth;
+  winnerName.style.animation = '';
+  winnerOverlay.classList.add('active');
+  spawnConfetti();
+  setTimeout(playFanfare, 80);
+}
+
+winnerOverlay.addEventListener('click', () => {
+  winnerOverlay.classList.remove('active');
+  confRunning = false;
+  confCtx.clearRect(0, 0, confCanvas.width, confCanvas.height);
+  updateUI();
+});
+</script>
+</body>
+</html>
